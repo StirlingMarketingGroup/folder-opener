@@ -1,0 +1,24 @@
+name: Release Tag
+
+# Unprivileged tag-push notification for Release.
+# No permissions, no checkout, and no secrets.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a newly created tag
+        env:
+          EVENT_CREATED: ${{ github.event.created }}
+          EVENT_DELETED: ${{ github.event.deleted }}
+          EVENT_FORCED: ${{ github.event.forced }}
+        run: |
+          set -euo pipefail
+          test "$EVENT_CREATED" = "true"
+          test "$EVENT_DELETED" != "true"
+          test "$EVENT_FORCED" != "true"

@@ -128,15 +128,46 @@ go test ./...                     # tests (handler + validation only; they never
 cd packages/client && npm ci && npm run build   # build the npm client
 ```
 
-Releases: push a `v*` tag; GitHub Actions builds Windows (amd64/arm64), Linux (amd64/arm64), and a macOS universal binary, attaches them to the release, and publishes the npm client at the tag's version.
+## Releases
 
-npm publishing uses [trusted publishing](https://docs.npmjs.com/trusted-publishers) (GitHub Actions OIDC) — no token to rotate; the trusted publisher is configured on the npm package settings for this repo's `release.yml`.
+Merge the PR, then push a new tag such as `v1.2.3` at the tip of `master`.
+Use three numbers without leading zeroes. The tag supplies the app and npm versions.
+There is no version file to update in a PR.
 
-Release secrets (org-level, shared with Dazzle; the signing/notarization steps are skipped when missing):
+`Release Tag` announces the push without checking out code. GitHub runs `Release`
+from `master`. It checks the source repository and workflow and requires the tag,
+the push and the tip of `master` to point to the same commit when the run starts.
+It builds Windows and Linux installers for amd64 and arm64 and a universal Mac DMG.
+Only artifacts from that run go into the release.
+
+A `v*` tag cannot be moved or deleted. Rerun failed jobs for transient errors.
+If the fix needs a PR, merge it and push a new tag. The npm client uses
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) from `release.yml`.
+Check the first publication from this workflow against the tag on npm.
+
+### Mac signing
+
+Keep these six secrets in the `release` environment. Only the `master` branch can use it.
 
 | Secret | Purpose |
 |---|---|
-| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | Developer ID code signing of the macOS binary |
-| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Notarization via `notarytool` |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` | Folder Opener’s base64-encoded Developer ID Application .p12 and its export password |
+| `APPLE_SIGNING_IDENTITY`, `APPLE_TEAM_ID` | Full signing identity name and expected Apple team |
+| `APPLE_ID`, `APPLE_PASSWORD` | Apple account and a dedicated app-specific password for notarization |
 
-With signing + notarization in place, the macOS binary runs without any Gatekeeper "Open Anyway" dance; without them, unsigned builds need a right-click → Open (or `xattr -d com.apple.quarantine`) on first launch.
+Check the names without displaying values. Only the first command should list
+`APPLE_*` names. A shared secret can take the place of a missing environment secret.
+
+```bash
+gh secret list --env release
+gh secret list
+gh api repos/{owner}/{repo}/actions/organization-secrets --jq '.secrets[].name'
+```
+
+Run **Sign Test** on `master` to verify the credentials without publishing.
+It uses the same Mac build as the release with sample version `v0.0.0`.
+Both jobs check the app’s Developer ID signature and team, require Apple to
+accept the DMG and validate the attached notarization ticket before succeeding.
+
+Run `bash scripts/test-release-policy.sh` to test the tag checks and signing
+failure cases locally. It uses fake tools and needs no Apple credentials.
