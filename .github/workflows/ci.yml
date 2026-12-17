@@ -35,3 +35,10 @@ jobs:
           cache-dependency-path: packages/client/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  release-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run offline release policy tests
+        run: bash scripts/test-release-policy.sh
