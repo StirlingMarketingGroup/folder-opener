@@ -57,7 +57,8 @@ jobs:
           VERSION="${RELEASE_TAG}"
           FILE_VERSION="${RELEASE_TAG#v}"
           LD="-s -w -X main.version=${VERSION}"
-          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          # nFPM 2.49 requires Go 1.27.4. This job uses Go 1.26 from go.mod.
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.48.0
           mkdir -p dist
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags "$LD" -o folder-opener .
